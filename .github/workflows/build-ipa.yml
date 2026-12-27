@@ -1,0 +1,54 @@
+- name: Giai nen code app
+    run: |
+      set -e
+      printf '%s' "$PROJECT_B64" | tr -d ' \n\r\t' > payload.b64
+      python3 -c "import base64;open('payload.tgz','wb').write(base64.b64decode(open('payload.b64','rb').read()))"
+      tar xzf payload.tgz
+      rm -f payload.b64 payload.tgz
+      echo '--- thu muc goc ---'
+      ls -la
+      echo '--- Sources ---'
+      ls -la Sources
+
+  - name: Cai XcodeGen
+    run: brew install xcodegen
+
+  - name: Tao project Xcode
+    run: |
+      set -e
+      xcodegen generate
+      ls -la
+
+  - name: Build app (khong ky)
+    run: |
+      set -e
+      xcodebuild -project HHTMenu.xcodeproj \
+        -scheme HHTMenu \
+        -sdk iphoneos \
+        -configuration Release \
+        -derivedDataPath build \
+        CODE_SIGN_IDENTITY="" \
+        CODE_SIGNING_REQUIRED=NO \
+        CODE_SIGNING_ALLOWED=NO \
+        build
+
+  - name: Dong goi thanh IPA
+    run: |
+      set -e
+      APP="build/Build/Products/Release-iphoneos/HHTMenu.app"
+      ls -la "$APP"
+      rm -rf Payload
+      mkdir -p Payload
+      cp -R "$APP" Payload/
+      codesign -s - --force --deep Payload/HHTMenu.app || true
+      rm -f HHTMenu.ipa
+      zip -qry HHTMenu.ipa Payload
+      echo '=== DA TAO XONG ==='
+      ls -la HHTMenu.ipa
+
+  - name: Upload IPA
+    uses: actions/upload-artifact@v4
+    with:
+      name: HHTMenu-ipa
+      path: HHTMenu.ipa
+      if-no-files-found: error
